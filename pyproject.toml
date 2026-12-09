@@ -4,17 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "AcademicSync"
-version = "1.0.0"
+version = "1.0.1"
 description = "Academic Activity Automation for calendars, timetables, lesson plans, OBE CO-PO attainment, attendance, exams, NBA/NAAC accreditation, faculty portfolios, analytics, and web dashboard."
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
 authors = [
-    {name = "AcademicSync Contributors"}
+    {name = "adithyaNeuralLab", email = "adithyam438@gmail.com"}
 ]
-keywords = ["education", "academic", "automation", "obe", "attendance", "workload", "assessment"]
+keywords = ["education", "academic", "automation", "obe", "attendance", "workload", "assessment", "accreditation"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Education",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
@@ -24,6 +24,11 @@ classifiers = [
     "Topic :: Education",
 ]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/adithyaNeuralLab/AcademicSync-Academic-Activity-Automation"
+Repository = "https://github.com/adithyaNeuralLab/AcademicSync-Academic-Activity-Automation"
+Issues = "https://github.com/adithyaNeuralLab/AcademicSync-Academic-Activity-Automation/issues"
 
 [project.optional-dependencies]
 dev = ["pytest>=7.0"]
