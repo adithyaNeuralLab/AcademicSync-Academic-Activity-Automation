@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "AcademicSync"
-version = "0.1.0"
-description = "Academic Activity Automation for calendars, lesson plans, course outcomes, attendance, internal assessments, faculty workload, and academic documentation."
+version = "1.0.0"
+description = "Academic Activity Automation for calendars, timetables, lesson plans, OBE CO-PO attainment, attendance, exams, NBA/NAAC accreditation, faculty portfolios, analytics, and web dashboard."
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
@@ -34,3 +34,7 @@ academicsync = "academicsync.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["academicsync*"]
+
+[tool.setuptools.package-data]
+academicsync = ["static/**/*", "static/*"]
+

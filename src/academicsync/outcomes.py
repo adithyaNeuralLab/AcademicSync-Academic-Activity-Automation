@@ -25,6 +25,10 @@ class OutcomeMappingManager:
         self.co_po_matrix: Dict[Tuple[str, str], Dict[str, int]] = {}
         # Optional indirect survey attainment (0..3 scale): (course_code, co_code) -> float
         self.indirect_co_attainment: Dict[Tuple[str, str], float] = {}
+        # Historical CO attainment snapshots: course_code -> {academic_year: {co_code: level}}
+        self.historical_attainment: Dict[str, Dict[str, Dict[str, float]]] = {}
+        # Remedial actions for unmet CO targets: list of dicts
+        self.remedial_actions: List[Dict[str, Any]] = []
 
     def add_course_outcome(
         self,
@@ -252,6 +256,54 @@ class OutcomeMappingManager:
             "po_attainment": po_attainment,
         }
 
+    def record_yearly_attainment(
+        self,
+        course_code: str,
+        academic_year: str,
+        co_levels: Dict[str, float],
+    ) -> None:
+        """Store CO attainment levels for multi-academic-year trend comparison."""
+        self.historical_attainment.setdefault(course_code, {})[academic_year] = {
+            k: round(float(v), 2) for k, v in co_levels.items()
+        }
+
+    def compare_attainment_across_years(self, course_code: str) -> Dict[str, Any]:
+        """Compare CO attainment across recorded academic years."""
+        years_map = self.historical_attainment.get(course_code, {})
+        ordered_years = sorted(years_map.keys())
+        co_codes = sorted({co for y in ordered_years for co in years_map[y].keys()})
+        trends: Dict[str, List[Dict[str, Any]]] = {}
+        for co in co_codes:
+            trends[co] = [
+                {"academic_year": yr, "attainment_level": years_map[yr].get(co)}
+                for yr in ordered_years
+                if co in years_map[yr]
+            ]
+        return {
+            "course_code": course_code,
+            "academic_years": ordered_years,
+            "yearly_co_levels": years_map,
+            "co_trends": trends,
+        }
+
+    def add_remedial_action(
+        self,
+        course_code: str,
+        co_code: str,
+        action_plan: str,
+        target_level: float = 2.0,
+        status: str = "planned",
+    ) -> Dict[str, Any]:
+        entry = {
+            "course_code": course_code,
+            "co_code": co_code,
+            "action_plan": action_plan,
+            "target_level": float(target_level),
+            "status": status,
+        }
+        self.remedial_actions.append(entry)
+        return entry
+
     def to_dict(self) -> Dict[str, Any]:
         return {
             "course_outcomes": [co.to_dict() for co in self.course_outcomes.values()],
@@ -264,6 +316,8 @@ class OutcomeMappingManager:
                 {"course_code": cc, "co_code": co, "level": lvl}
                 for (cc, co), lvl in self.indirect_co_attainment.items()
             ],
+            "historical_attainment": self.historical_attainment,
+            "remedial_actions": list(self.remedial_actions),
         }
 
     @classmethod
@@ -280,6 +334,11 @@ class OutcomeMappingManager:
             }
         for item in data.get("indirect_co_attainment", []):
             mgr.indirect_co_attainment[(item["course_code"], item["co_code"])] = float(item["level"])
+        mgr.historical_attainment = {
+            cc: {yr: {co: float(v) for co, v in co_map.items()} for yr, co_map in yr_map.items()}
+            for cc, yr_map in data.get("historical_attainment", {}).items()
+        }
+        mgr.remedial_actions = list(data.get("remedial_actions", []))
         return mgr
 
 

@@ -10,6 +10,7 @@ from typing import List, Optional
 from .engine import AcademicSyncEngine, create_demo_workspace
 from .exceptions import AcademicSyncError
 from .models import EventType, InstitutionInfo
+from .web_server import AcademicSyncBackend, create_server
 
 
 DEFAULT_WORKSPACE = "academicsync.json"
@@ -18,7 +19,9 @@ DEFAULT_WORKSPACE = "academicsync.json"
 def _load_engine(path: str) -> AcademicSyncEngine:
     p = Path(path)
     if not p.exists():
-        raise AcademicSyncError(f"Workspace file '{p}' not found. Run 'academicsync init' or 'academicsync demo' first.")
+        raise AcademicSyncError(
+            f"Workspace file '{p}' not found. Run 'academicsync init' or 'academicsync demo' first."
+        )
     return AcademicSyncEngine.load(p)
 
 
@@ -112,6 +115,28 @@ def build_parser() -> argparse.ArgumentParser:
     p_docs.add_argument("--term-id", default=None)
     p_docs.add_argument("--formats", default="md,html,csv,ics", help="Comma-separated formats: md,html,csv,ics")
 
+    # compliance
+    sub.add_parser("compliance", help="Run academic compliance monitoring audit")
+
+    # accreditation
+    p_acc = sub.add_parser("accreditation", help="Show NBA or NAAC readiness report")
+    p_acc.add_argument("--framework", default="NBA", choices=["NBA", "NAAC"])
+
+    # report
+    p_rep = sub.add_parser("report", help="Generate official AICTE/NBA/NAAC/VTU/IQAC/Audit report")
+    p_rep.add_argument("--template", required=True)
+
+    # newsletter
+    p_news = sub.add_parser("newsletter", help="Generate semester department newsletter (MD/HTML/PDF/DOCX)")
+    p_news.add_argument("--output-dir", "-o", required=True)
+    p_news.add_argument("--formats", default="md,html,pdf,docx")
+
+    # serve
+    p_srv = sub.add_parser("serve", help="Launch AcademicSync Python REST API & React web dashboard")
+    p_srv.add_argument("--host", default="127.0.0.1")
+    p_srv.add_argument("--port", type=int, default=8000)
+    p_srv.add_argument("--db", default="academicsync.db", help="SQLite database path")
+
     return parser
 
 
@@ -143,6 +168,17 @@ def main(argv: Optional[List[str]] = None) -> int:
                 result["documentation"] = engine.generate_documentation_bundle(args.docs_dir)
                 engine.save(ws_path)
             print(json.dumps(result, indent=2))
+            return 0
+
+        if args.command == "serve":
+            eng = AcademicSyncEngine.load(ws_path) if Path(ws_path).exists() else None
+            backend = AcademicSyncBackend(db_path=args.db, engine=eng)
+            server = create_server(host=args.host, port=args.port, backend=backend)
+            print(f"AcademicSync dashboard & API serving at http://{args.host}:{args.port}")
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                server.server_close()
             return 0
 
         engine = _load_engine(ws_path)
@@ -194,6 +230,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             res = engine.generate_documentation_bundle(args.output_dir, term_id=args.term_id, formats=fmts)
             engine.save(ws_path)
             print(json.dumps(res, indent=2))
+        elif args.command == "compliance":
+            print(json.dumps(engine.run_compliance_audit(), indent=2))
+        elif args.command == "accreditation":
+            print(json.dumps(engine.accreditation.readiness_report(args.framework), indent=2))
+        elif args.command == "report":
+            print(json.dumps(engine.generate_official_report(args.template), indent=2))
+        elif args.command == "newsletter":
+            fmts = tuple(f.strip() for f in args.formats.split(",") if f.strip())
+            files = engine.generate_newsletter_bundle(args.output_dir, formats=fmts)
+            print(json.dumps({"files": files}, indent=2))
 
         return 0
     except AcademicSyncError as exc:
