@@ -228,6 +228,69 @@ class LessonPlanManager:
             "units": [units[k] for k in sorted(units)],
         }
 
+    def generate_automated_lesson_plan(
+        self,
+        course_code: str,
+        syllabus_topics: Sequence[Dict[str, Any]],
+        calendar: AcademicCalendarManager,
+        term_id: str,
+        weekday_slots: Sequence[int] | Dict[int, float],
+        unavailable_dates: Optional[Sequence[date | str]] = None,
+        target_completion_date: Optional[date | str] = None,
+        start_date: Optional[date | str] = None,
+    ) -> List[LessonTopic]:
+        """Distribute syllabus topics across available teaching hours skipping holidays, exams, and leave dates.
+
+        Each item in `syllabus_topics`:
+          {"topic_id" (opt), "unit_number", "unit_title", "topic_title", "hours" (opt), "course_outcomes" (opt), "pedagogy" (opt)}
+        """
+        if not syllabus_topics:
+            raise ValidationError("syllabus_topics cannot be empty.")
+        blocked = {parse_date(d) for d in (unavailable_dates or [])}
+        schedule = calendar.generate_class_schedule(
+            term_id=term_id,
+            weekday_slots=weekday_slots,
+            start_date=start_date,
+            end_date=target_completion_date,
+        )
+        available = [s for s in schedule if s["date"] not in blocked]
+        if not available:
+            raise ValidationError("No available teaching slots found before target completion date.")
+
+        created: List[LessonTopic] = []
+        slot_idx = 0
+        remaining_slot_hours = available[0]["hours"]
+        for idx, item in enumerate(syllabus_topics, start=1):
+            needed = float(item.get("hours", 1.0))
+            if slot_idx >= len(available):
+                raise ValidationError(
+                    f"Insufficient available teaching hours to fit all {len(syllabus_topics)} syllabus topics."
+                )
+            assigned_date = available[slot_idx]["date"]
+            remaining_slot_hours -= needed
+            while remaining_slot_hours <= 1e-6 and slot_idx + 1 < len(available):
+                slot_idx += 1
+                remaining_slot_hours += available[slot_idx]["hours"]
+            if remaining_slot_hours <= 1e-6:
+                slot_idx += 1
+                if slot_idx < len(available):
+                    remaining_slot_hours = available[slot_idx]["hours"]
+
+            tid = item.get("topic_id") or f"{course_code}-AUTO-{idx:02d}"
+            topic = self.add_topic(
+                topic_id=tid,
+                course_code=course_code,
+                unit_number=int(item["unit_number"]),
+                unit_title=item["unit_title"],
+                topic_title=item["topic_title"],
+                planned_date=assigned_date,
+                planned_hours=needed,
+                course_outcomes=item.get("course_outcomes", []),
+                pedagogy=item.get("pedagogy", "Lecture"),
+            )
+            created.append(topic)
+        return created
+
     def to_dict(self) -> Dict[str, Any]:
         return {"topics": {tid: t.to_dict() for tid, t in self.topics.items()}}
 

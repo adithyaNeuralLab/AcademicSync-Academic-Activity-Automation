@@ -15,3 +15,8 @@ class NotFoundError(AcademicSyncError):
 
 class ConflictError(AcademicSyncError):
     """Raised when an operation conflicts with existing state."""
+
+
+class AuthorizationError(AcademicSyncError):
+    """Raised when a user lacks RBAC permissions for an operation."""
+

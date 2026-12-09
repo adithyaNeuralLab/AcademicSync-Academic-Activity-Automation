@@ -6,3 +6,7 @@ dist/
 build/
 .pytest_cache/
 academicsync.json
+academicsync.db
+web/node_modules/
+web/dist/
+
